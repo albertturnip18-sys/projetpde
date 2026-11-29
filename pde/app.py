@@ -228,18 +228,49 @@ with tab4:
 
     t_now = st.slider("Posisi waktu (s)", 0.0, float(t_end), 0.0, 0.05)
     i = min(int(round(t_now / 0.005)), len(t3) - 1)
-    fig4 = go.Figure()
-    fig4.add_trace(go.Scatter3d(x=r3[:, 0], y=r3[:, 1], z=r3[:, 2], mode="lines",
-                                line=dict(color=t3, colorscale="Viridis", width=3,
-                                          colorbar=dict(title="t (s)")), name="lintasan"))
-    fig4.add_trace(go.Scatter3d(x=[0, r3[i, 0]], y=[0, r3[i, 1]], z=[0, r3[i, 2]],
-                                mode="lines", line=dict(color="red", width=6), name="karet"))
-    fig4.add_trace(go.Scatter3d(x=[r3[i, 0]], y=[r3[i, 1]], z=[r3[i, 2]], mode="markers",
-                                marker=dict(size=8, color="black"), name="massa"))
-    fig4.update_layout(height=600, margin=dict(t=10),
-                       scene=dict(aspectmode="data", xaxis_title="x (m)",
-                                  yaxis_title="y (m)", zaxis_title="z (m)"))
-    st.plotly_chart(fig4, use_container_width=True)
+    # --- zoom ke area gerak massa (skala sumbu sengaja tidak 1:1 agar gerak terlihat) ---
+    lim = max(lat.max() * 1.4, 0.03)
+    z_lo = r3[:, 2].min() - 0.02
+    z_hi = min(r3[:, 2].max() + 0.02, -1e-3)
+    top = r3[i] * (z_hi / r3[i, 2])  # titik karet di batas atas kotak (segaris dengan karet)
+
+    col3d, colxy = st.columns([3, 2])
+    with col3d:
+        fig4 = go.Figure()
+        fig4.add_trace(go.Scatter3d(
+            x=r3[:, 0], y=r3[:, 1], z=r3[:, 2], mode="lines", name="lintasan",
+            line=dict(color=t3, colorscale="Viridis", width=3,
+                      colorbar=dict(title="t (s)", thickness=12, len=0.6))))
+        fig4.add_trace(go.Scatter3d(
+            x=r3[:, 0], y=r3[:, 1], z=np.full(len(t3), z_lo), mode="lines",
+            name="proyeksi xy", line=dict(color="lightgray", width=2)))
+        fig4.add_trace(go.Scatter3d(
+            x=[top[0], r3[i, 0]], y=[top[1], r3[i, 1]], z=[top[2], r3[i, 2]],
+            mode="lines", name="karet", line=dict(color="red", width=6)))
+        fig4.add_trace(go.Scatter3d(
+            x=[r3[i, 0]], y=[r3[i, 1]], z=[r3[i, 2]], mode="markers", name="massa",
+            marker=dict(size=7, color="black")))
+        fig4.update_layout(
+            height=560, margin=dict(l=0, r=0, t=10, b=0),
+            legend=dict(orientation="h", y=-0.02),
+            scene=dict(
+                xaxis=dict(range=[-lim, lim], title="x (m)"),
+                yaxis=dict(range=[-lim, lim], title="y (m)"),
+                zaxis=dict(range=[z_lo, z_hi], title="z (m)"),
+                aspectmode="manual", aspectratio=dict(x=1, y=1, z=1.2),
+                camera=dict(eye=dict(x=1.7, y=1.7, z=0.9))))
+        st.plotly_chart(fig4, use_container_width=True)
+        st.caption("Tampilan diperbesar ke area gerak massa; titik gantung berada di atas kotak.")
+    with colxy:
+        figxy = go.Figure()
+        figxy.add_trace(go.Scatter(x=r3[:, 0] * 1e3, y=r3[:, 1] * 1e3, mode="lines",
+                                   line=dict(width=1), name="lintasan"))
+        figxy.add_trace(go.Scatter(x=[r3[i, 0] * 1e3], y=[r3[i, 1] * 1e3], mode="markers",
+                                   marker=dict(size=10, color="black"), name="massa"))
+        figxy.update_layout(height=560, margin=dict(l=0, r=0, t=30, b=0), showlegend=False,
+                            title="Tampak atas (mm)", xaxis_title="x (mm)", yaxis_title="y (mm)",
+                            yaxis=dict(scaleanchor="x", scaleratio=1))
+        st.plotly_chart(figxy, use_container_width=True)
 
     fig5 = make_subplots(rows=2, cols=2, subplot_titles=(
         "a_z (seperti phyphox)", "Percepatan lateral", "Simpangan lateral (mm)", "Ruang fase vertikal"))
